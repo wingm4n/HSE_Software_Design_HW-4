@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../VyshMarket.Api/VyshMarket.Api.csproj" />
+    <ProjectReference Include="../VyshMarket.Contracts/VyshMarket.Contracts.csproj" />
+    <ProjectReference Include="../VyshMarket.Messaging/VyshMarket.Messaging.csproj" />
+    <ProjectReference Include="../VyshMarket.Database/VyshMarket.Database.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Database/Schema.sql" LogicalName="$(AssemblyName).Schema.sql" />
+  </ItemGroup>
+</Project>
