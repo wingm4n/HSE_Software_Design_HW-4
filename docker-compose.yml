@@ -1,0 +1,88 @@
+x-postgres: &postgres
+  image: postgres:17-alpine
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+x-broker-settings: &broker-settings
+  RabbitMq__HostName: rabbitmq
+  RabbitMq__UserName: market
+  RabbitMq__Password: market-demo
+
+services:
+  orders-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: orders-demo
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+
+  payments-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_PASSWORD: payments-demo
+    volumes:
+      - payments-data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:4.3-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: market
+      RABBITMQ_DEFAULT_PASS: market-demo
+    ports:
+      - "127.0.0.1:15672:15672"
+      - "127.0.0.1:5672:5672"
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  orders:
+    build:
+      context: .
+      dockerfile: src/VyshMarket.OrdersService/Dockerfile
+    environment:
+      <<: *broker-settings
+      ConnectionStrings__Default: Host=orders-db;Database=orders;Username=postgres;Password=orders-demo
+    depends_on:
+      orders-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  payments:
+    build:
+      context: .
+      dockerfile: src/VyshMarket.PaymentsService/Dockerfile
+    environment:
+      <<: *broker-settings
+      ConnectionStrings__Default: Host=payments-db;Database=payments;Username=postgres;Password=payments-demo
+    depends_on:
+      payments-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8080"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: src/VyshMarket.Gateway/Dockerfile
+    environment:
+      ReverseProxy__Clusters__orders__Destinations__api__Address: http://orders:8080
+      ReverseProxy__Clusters__payments__Destinations__api__Address: http://payments:8080
+    depends_on: [orders, payments]
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  orders-data:
+  payments-data:
+  rabbit-data:
